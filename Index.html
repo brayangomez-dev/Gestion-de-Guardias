@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <base target="_top">
+  <title>Gestión de Guardias | MiCasino BI</title>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div class="ambient-glow"></div>
+
+  <!-- Header Superior Cupertino HIG -->
+  <header class="app-header">
+    <div class="header-container">
+      <div class="brand-group">
+        <img src="https://i1.sndcdn.com/avatars-JUjgAdrez4EWnYzU-MXjF0A-t1080x1080.jpg" alt="MiCasino Logo" class="brand-logo-img">
+        <div>
+          <h1 class="brand-title">Gestión de Guardias</h1>
+          <div class="brand-tag">Guardias Operativas de Ticketing</div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Segmented Tab Navigation -->
+        <nav class="segmented-control" role="tablist">
+          <button class="seg-btn active" onclick="app.cambiarTab('calendario')">Calendario Mensual</button>
+          <button class="seg-btn" onclick="app.cambiarTab('despacho')">Notificaciones & Correo</button>
+          <button class="seg-btn" onclick="app.cambiarTab('feriados')">Feriados Venezuela</button>
+        </nav>
+
+        <!-- Conmutador Claro / Oscuro -->
+        <button class="theme-toggle-btn" onclick="app.toggleTheme()" title="Conmutar Modo Claro / Oscuro">
+          <span class="theme-icon sun">☀️</span>
+          <span class="theme-icon moon">🌙</span>
+        </button>
+
+        <!-- Identidad del Usuario -->
+        <div class="user-capsule" title="<?= usuarioActual.email ?>">
+          <div class="user-avatar"><?= usuarioActual.nombre.substring(0, 2).toUpperCase() ?></div>
+          <div class="user-meta">
+            <span class="user-name"><?= usuarioActual.nombre ?></span>
+            <span class="user-role"><?= usuarioActual.rol ?></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Canvas Principal -->
+  <main class="app-canvas">
+    
+    <!-- ========================================== -->
+    <!-- TAB 1: CALENDARIO MENSUAL & ROTACIÓN -->
+    <!-- ========================================== -->
+    <section id="tab-calendario" class="tab-view active">
+      <!-- Barra Superior de Navegación y Conmutador de Vistas -->
+      <div class="action-bar-glass">
+        <div class="month-selector-group">
+          <button class="btn-icon" onclick="app.mesAnterior()" title="Mes anterior">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 id="lbl-mes-actual" class="month-heading">Diciembre 2026</h2>
+          <button class="btn-icon" onclick="app.mesSiguiente()" title="Mes siguiente">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+          <button class="btn-secondary" onclick="app.irAlMesActual()">Mes Actual</button>
+        </div>
+
+        <div class="action-buttons-group">
+          <!-- Selector dual: Tabla vs Vista Google Calendar -->
+          <div class="segmented-control" style="margin-right: 12px;">
+            <button id="btn-vista-tabla" class="seg-btn active" onclick="app.cambiarModoVista('tabla')">
+              📋 Vista Tabla
+            </button>
+            <button id="btn-vista-gcal" class="seg-btn" onclick="app.cambiarModoVista('gcal')">
+              📅 Vista Calendar
+            </button>
+          </div>
+
+          <button id="btn-sync-cal" class="btn-primary" onclick="app.sincronizarConCalendar()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Sincronizar Calendar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Métricas Rápidas de Equidad (KPI Cards) -->
+      <div class="kpi-grid" id="kpi-balance-grid"></div>
+
+      <!-- CONTENEDOR VISTA TABLA -->
+      <div id="vista-contenedor-tabla">
+        <div class="section-title-wrap">
+          <div class="title-text-group">
+            <h3 class="section-main-title">Matriz de Asistencia Presencial & Remota</h3>
+            <p class="section-main-subtitle">Rotación continua que se pausa automáticamente en días feriados decretados en Venezuela.</p>
+          </div>
+          <span class="badge-status-neutral" id="lbl-total-dias">Cargando rotación...</span>
+        </div>
+
+        <div class="glass-card table-wrapper">
+          <table class="cupertino-table">
+            <thead>
+              <tr>
+                <th style="width: 140px;">Fecha</th>
+                <th style="width: 130px;">Día</th>
+                <th style="width: 280px;">Guardia Presencial (Oficina)</th>
+                <th>Modalidad Remota (Home Office)</th>
+                <th style="width: 220px; text-align: right;">Estatus</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-turnos">
+              <tr>
+                <td colspan="5" class="loading-state">
+                  <div class="spinner"></div>
+                  <p>Calculando ciclo determinístico de turnos...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CONTENEDOR VISTA GOOGLE CALENDAR -->
+      <div id="vista-contenedor-gcal" style="display: none;">
+        <div class="section-title-wrap">
+          <div class="title-text-group">
+            <h3 class="section-main-title">Cuadrícula Mensual • Formato Google Calendar</h3>
+            <p class="section-main-subtitle">Vista visual de guardias en oficina (azul) y feriados no laborables (verde esmeralda).</p>
+          </div>
+          <span class="badge-status-neutral" id="lbl-gcal-info">Sincronizado</span>
+        </div>
+
+        <div class="glass-card gcal-canvas-card">
+          <div class="gcal-grid-header">
+            <div>DOM</div><div>LUN</div><div>MAR</div><div>MIÉ</div><div>JUE</div><div>VIE</div><div>SÁB</div>
+          </div>
+          <div class="gcal-month-grid" id="gcal-month-days-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: NOTIFICACIONES & CORREO SEMANAL -->
+    <!-- ========================================== -->
+    <section id="tab-despacho" class="tab-view">
+      <div class="split-view-grid">
+        <div class="glass-card">
+          <h3 class="card-title">Automatización de Despacho</h3>
+          <p class="card-subtitle">Notificación periódica para el equipo vía Google Mail.</p>
+
+          <div class="setting-block" style="margin-top: 20px;">
+            <div class="setting-info">
+              <span class="setting-title">Disparador Semanal (Trigger)</span>
+              <span class="setting-desc">Envío programado todos los <b>viernes a las 8:00 PM</b> (America/Caracas).</span>
+            </div>
+            <button id="btn-trigger" class="btn-secondary" onclick="app.repararTrigger()">
+              Configurar Trigger 8 PM
+            </button>
+          </div>
+
+          <div class="setting-block" style="margin-top: 16px;">
+            <div class="setting-info">
+              <span class="setting-title">Prueba Inmediata</span>
+              <span class="setting-desc">Despacha el correo de la próxima semana a todo el equipo para validar formato.</span>
+            </div>
+            <button id="btn-prueba" class="btn-primary" onclick="app.enviarCorreoPrueba()">
+              ✉️ Enviar Correo de Prueba
+            </button>
+          </div>
+
+          <div class="destinatarios-box">
+            <span class="box-label">DESTINATARIOS VINCULADOS:</span>
+            <div class="tags-row">
+              <span class="chip-email">Mirian Meza (miri8andree@gmail.com)</span>
+              <span class="chip-email">Brayan Gomez (ing.informaticabj@gmail.com)</span>
+              <span class="chip-email">Javier Vargas (javiervargas645@gmail.com)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card preview-card">
+          <div class="card-header-flex">
+            <h3 class="card-title">Vista Previa del Correo Semanal</h3>
+            <span class="badge-status-neutral">Próxima Semana</span>
+          </div>
+          <div class="email-preview-frame">
+            <div class="email-mock-header">
+              <div><b>De:</b> Notificaciones BI &lt;bi@micasino.com&gt;</div>
+              <div><b>Para:</b> miri8andree@gmail.com, ing.informaticabj@gmail.com, javiervargas645@gmail.com</div>
+              <div><b>Asunto:</b> 📋 Rol de Guardia Híbrida - Semana Próxima</div>
+            </div>
+            <div class="email-mock-body" id="email-mock-content"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: GESTIÓN DE FERIADOS VENEZUELA -->
+    <!-- ========================================== -->
+    <section id="tab-feriados" class="tab-view">
+      <div class="glass-card">
+        <div class="card-header-flex">
+          <div>
+            <h3 class="card-title">Feriados Oficiales y Bancarios (Venezuela)</h3>
+            <p class="card-subtitle">Días excluidos de la rotación para no penalizar a ningún miembro con guardias en días no laborables.</p>
+          </div>
+          <span class="badge-feriado">Gaceta Oficial & SUDEBAN</span>
+        </div>
+        <div class="feriados-grid" id="grid-feriados-list"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-container" class="toast-shelf"></div>
+
+  <?!= include('JavaScript'); ?>
+</body>
+</html>

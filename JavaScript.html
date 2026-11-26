@@ -1,0 +1,409 @@
+<script>
+/**
+ * ============================================================================
+ * CONTROLADOR FRONTEND: Cupertino Blue HIG Reactive Engine
+ * ============================================================================
+ */
+const app = {
+  fechaActual: new Date(),
+  anioActivo: new Date().getFullYear(),
+  mesActivo: new Date().getMonth(),
+  datosMes: null,
+  modoVista: 'tabla', // 'tabla' o 'gcal'
+
+  nombresMeses: [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+  ],
+
+  init() {
+    this.cargarTemaPreferido();
+    this.actualizarEncabezadoMes();
+    this.cargarCalendario();
+    this.cargarPreviewCorreo();
+  },
+
+  cambiarModoVista(modo) {
+    this.modoVista = modo;
+    const btnTabla = document.getElementById('btn-vista-tabla');
+    const btnGcal = document.getElementById('btn-vista-gcal');
+    const viewTabla = document.getElementById('vista-contenedor-tabla');
+    const viewGcal = document.getElementById('vista-contenedor-gcal');
+
+    if (modo === 'tabla') {
+      btnTabla.classList.add('active');
+      btnGcal.classList.remove('active');
+      viewTabla.style.display = 'block';
+      viewGcal.style.display = 'none';
+    } else {
+      btnGcal.classList.add('active');
+      btnTabla.classList.remove('active');
+      viewTabla.style.display = 'none';
+      viewGcal.style.display = 'block';
+      if (this.datosMes) {
+        this.renderGoogleCalendarGrid(this.datosMes);
+      }
+    }
+  },
+
+  cambiarTab(tabId) {
+    document.querySelectorAll('.tab-view').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+
+    const tabEl = document.getElementById(`tab-${tabId}`);
+    if (tabEl) tabEl.classList.add('active');
+
+    const btnIndex = tabId === 'calendario' ? 0 : (tabId === 'despacho' ? 1 : 2);
+    const buttons = document.querySelectorAll('.app-header .seg-btn');
+    if (buttons[btnIndex]) buttons[btnIndex].classList.add('active');
+
+    if (tabId === 'feriados' && this.datosMes) {
+      this.renderFeriados();
+    }
+  },
+
+  toggleTheme() {
+    const html = document.documentElement;
+    const currentTheme = html.getAttribute('data-theme') || 'dark';
+    const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', nextTheme);
+    localStorage.setItem('micasino_theme', nextTheme);
+    this.toast(`Modo ${nextTheme === 'dark' ? 'Oscuro' : 'Claro'} activado`, 'info');
+  },
+
+  cargarTemaPreferido() {
+    const saved = localStorage.getItem('micasino_theme') || 'dark';
+    document.documentElement.setAttribute('data-theme', saved);
+  },
+
+  mesAnterior() {
+    if (this.mesActivo === 0) {
+      this.mesActivo = 11;
+      this.anioActivo--;
+    } else {
+      this.mesActivo--;
+    }
+    this.actualizarEncabezadoMes();
+    this.cargarCalendario();
+  },
+
+  mesSiguiente() {
+    if (this.mesActivo === 11) {
+      this.mesActivo = 0;
+      this.anioActivo++;
+    } else {
+      this.mesActivo++;
+    }
+    this.actualizarEncabezadoMes();
+    this.cargarCalendario();
+  },
+
+  irAlMesActual() {
+    const hoy = new Date();
+    this.anioActivo = hoy.getFullYear();
+    this.mesActivo = hoy.getMonth();
+    this.actualizarEncabezadoMes();
+    this.cargarCalendario();
+  },
+
+  actualizarEncabezadoMes() {
+    document.getElementById('lbl-mes-actual').textContent = `${this.nombresMeses[this.mesActivo]} ${this.anioActivo}`;
+  },
+
+  cargarCalendario() {
+    const tbody = document.getElementById('tbody-turnos');
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="loading-state">
+          <div class="spinner"></div>
+          <p>Consultando calendario oficial y computando rotación...</p>
+        </td>
+      </tr>
+    `;
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        this.datosMes = res;
+        this.renderTablaTurnos(res);
+        this.renderKpiBalance(res.balance, res.equipo);
+        this.renderGoogleCalendarGrid(res);
+        this.renderFeriados();
+      })
+      .withFailureHandler((err) => {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align:center; padding:30px; color:var(--status-error);">
+              ❌ Error cargando rotación: ${err.message}
+            </td>
+          </tr>
+        `;
+        this.toast(err.message, 'error');
+      })
+      .apiObtenerCalendarioMes(this.anioActivo, this.mesActivo);
+  },
+
+  /* Renderizado de la Vista Tabla ajustada según requerimiento */
+  renderTablaTurnos(data) {
+    const tbody = document.getElementById('tbody-turnos');
+    tbody.innerHTML = '';
+
+    const turnosLaborables = data.turnos.filter(t => !t.esFinDeSemana);
+    if (!turnosLaborables || turnosLaborables.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px;">No hay registros en este mes.</td></tr>';
+      return;
+    }
+
+    let totalLaborables = 0;
+    let totalFeriados = 0;
+
+    turnosLaborables.forEach(item => {
+      const tr = document.createElement('tr');
+
+      if (item.esFeriado) {
+        totalFeriados++;
+        tr.style.backgroundColor = 'rgba(255, 69, 58, 0.04)';
+        tr.innerHTML = `
+          <td class="date-mono">${item.fecha}</td>
+          <td><b>${item.dia}</b></td>
+          <td>
+            <span class="text-cerrado-feriado">— Oficina Cerrada (No Laborable) —</span>
+          </td>
+          <td>
+            <span class="chip-feriado-motivo">🌴 ${item.motivoFeriado}</span>
+          </td>
+          <td style="text-align: right;">
+            <span class="badge-feriado-compact" title="${item.motivoFeriado}">
+              <span class="pulse-halo-dot"></span>
+              <span>NO LABORABLE</span>
+            </span>
+          </td>
+        `;
+      } else {
+        totalLaborables++;
+        tr.innerHTML = `
+          <td class="date-mono">${item.fecha}</td>
+          <td><b>${item.dia}</b></td>
+          <td>
+            <span class="chip-presencial-blue">
+              🏢 ${item.presencial.nombre}
+            </span>
+          </td>
+          <td>
+            <span class="chip-remoto">${item.remotos.join('  |  ')}</span>
+          </td>
+          <td style="text-align: right;">
+            <span class="badge-laborable-compact">Laborable</span>
+          </td>
+        `;
+      }
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('lbl-total-dias').textContent =
+      `${totalLaborables} días de guardia activa • ${totalFeriados} feriados`;
+  },
+
+  /* Renderizado de la Cuadrícula Google Calendar */
+  renderGoogleCalendarGrid(data) {
+    const grid = document.getElementById('gcal-month-days-grid');
+    grid.innerHTML = '';
+
+    const anio = data.anio;
+    const mes = data.mes;
+    const primerDia = new Date(anio, mes, 1);
+    const diaSemInicio = primerDia.getDay(); // 0 = Domingo
+    const ultimoDia = new Date(anio, mes + 1, 0).getDate();
+    const hoy = new Date();
+    const esMesActual = (hoy.getFullYear() === anio && hoy.getMonth() === mes);
+
+    // Relleno mes previo
+    const diasMesAnterior = new Date(anio, mes, 0).getDate();
+    for (let i = diaSemInicio - 1; i >= 0; i--) {
+      const celda = document.createElement('div');
+      celda.className = 'gcal-cell muted-day';
+      celda.innerHTML = `<span class="gcal-day-num">${diasMesAnterior - i}</span>`;
+      grid.appendChild(celda);
+    }
+
+    // Días del mes activo
+    data.turnos.forEach(item => {
+      const parts = item.fecha.split('-');
+      const diaNum = parseInt(parts[2], 10);
+      const esHoy = esMesActual && (hoy.getDate() === diaNum);
+
+      const celda = document.createElement('div');
+      celda.className = 'gcal-cell';
+
+      let htmlContenido = `
+        <span class="gcal-day-num ${esHoy ? 'today' : ''}" title="${item.fecha}">
+          ${diaNum}
+        </span>
+      `;
+
+      if (!item.esFeriado && item.presencial) {
+        htmlContenido += `
+          <span class="gcal-badge-office">🗂️ Office</span>
+          <div class="gcal-event-chip gcal-event-guardia" title="Guardia: ${item.presencial.nombre}">
+            🏢 Guardia Presencial BI: ${item.presencial.nombre}
+          </div>
+        `;
+      }
+
+      if (item.esFeriado) {
+        htmlContenido += `
+          <div class="gcal-event-chip gcal-event-feriado" title="${item.motivoFeriado}">
+            🌴 ${item.motivoFeriado}
+          </div>
+        `;
+      }
+
+      celda.innerHTML = htmlContenido;
+      grid.appendChild(celda);
+    });
+
+    // Relleno mes siguiente
+    const totalCeldasActuales = diaSemInicio + ultimoDia;
+    const celdasRestantes = (totalCeldasActuales % 7 === 0) ? 0 : 7 - (totalCeldasActuales % 7);
+    for (let j = 1; j <= celdasRestantes; j++) {
+      const celda = document.createElement('div');
+      celda.className = 'gcal-cell muted-day';
+      celda.innerHTML = `<span class="gcal-day-num">${j}</span>`;
+      grid.appendChild(celda);
+    }
+
+    document.getElementById('lbl-gcal-info').textContent = `${ultimoDia} días computados`;
+  },
+
+  renderKpiBalance(balance, equipo) {
+    const grid = document.getElementById('kpi-balance-grid');
+    grid.innerHTML = '';
+
+    equipo.forEach(eq => {
+      const total = balance[eq.nombre] || 0;
+      const card = document.createElement('div');
+      card.className = 'kpi-card';
+      card.innerHTML = `
+        <div>
+          <div class="kpi-member">${eq.nombre}</div>
+          <div class="kpi-email">${eq.email}</div>
+        </div>
+        <div class="kpi-badge-count" title="Días presenciales">${total}d</div>
+      `;
+      grid.appendChild(card);
+    });
+  },
+
+  renderFeriados() {
+    const grid = document.getElementById('grid-feriados-list');
+    grid.innerHTML = '';
+
+    if (!this.datosMes || !this.datosMes.turnos) return;
+
+    const feriados = this.datosMes.turnos.filter(t => t.esFeriado);
+    if (feriados.length === 0) {
+      grid.innerHTML = '<div style="color:var(--text-muted); padding:16px;">No hay feriados registrados en este mes.</div>';
+      return;
+    }
+
+    feriados.forEach(f => {
+      const el = document.createElement('div');
+      el.className = 'feriado-item-card';
+      el.innerHTML = `
+        <span class="feriado-nombre">${f.motivoFeriado}</span>
+        <span class="feriado-fecha-badge">${f.fecha} (${f.dia})</span>
+      `;
+      grid.appendChild(el);
+    });
+  },
+
+  sincronizarConCalendar() {
+    const btn = document.getElementById('btn-sync-cal');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner" style="width:14px;height:14px;margin:0;display:inline-block;"></div> Sincronizando...`;
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        this.toast(`✅ Google Calendar actualizado: ${res.creados} eventos creados (${res.eliminadosPrevios} purgados).`, 'success');
+      })
+      .withFailureHandler((err) => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        this.toast(`❌ Fallo al sincronizar Calendar: ${err.message}`, 'error');
+      })
+      .apiSincronizarGoogleCalendar(this.anioActivo, this.mesActivo);
+  },
+
+  enviarCorreoPrueba() {
+    const btn = document.getElementById('btn-prueba');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Enviando...';
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        this.toast(`✉️ Correo de prueba despachado para la semana del ${res.fechaSemana}.`, 'success');
+      })
+      .withFailureHandler((err) => {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        this.toast(`❌ Fallo en despacho: ${err.message}`, 'error');
+      })
+      .apiEnviarCorreoPrueba();
+  },
+
+  repararTrigger() {
+    const btn = document.getElementById('btn-trigger');
+    btn.disabled = true;
+    btn.textContent = 'Programando...';
+
+    google.script.run
+      .withSuccessHandler((res) => {
+        btn.disabled = false;
+        btn.textContent = 'Trigger Activo (Viernes 8 PM)';
+        this.toast(res.mensaje, 'success');
+      })
+      .withFailureHandler((err) => {
+        btn.disabled = false;
+        btn.textContent = 'Reintentar Trigger';
+        this.toast(`❌ Error de trigger: ${err.message}`, 'error');
+      })
+      .apiConfigurarTriggerViernes8PM();
+  },
+
+  cargarPreviewCorreo() {
+    const container = document.getElementById('email-mock-content');
+    container.innerHTML = `
+      <div style="font-family: Arial, sans-serif; font-size: 13px; color: #334155;">
+        <p><b>Rol Semanal de Guardia:</b></p>
+        <p>Las tablas y cuadrículas respetan los feriados oficiales de Venezuela. Las guardias están estilizadas en Azul Cupertino y el despacho saldrá cada viernes a las 8:00 PM.</p>
+        <div style="background: #F1F5F9; padding: 12px; border-radius: 6px; margin-top: 10px;">
+          ⏰ <b>Disparador automático:</b> Viernes 8:00 PM (America/Caracas).
+        </div>
+      </div>
+    `;
+  },
+
+  toast(mensaje, tipo = 'info') {
+    const shelf = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = `toast ${tipo}`;
+    t.innerHTML = `<span>${mensaje}</span>`;
+    shelf.appendChild(t);
+
+    setTimeout(() => {
+      t.style.opacity = '0';
+      t.style.transform = 'translateY(10px)';
+      setTimeout(() => t.remove(), 250);
+    }, 4500);
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  app.init();
+});
+</script>

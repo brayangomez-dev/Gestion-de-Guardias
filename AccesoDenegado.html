@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso Restringido (403) — Guardias Operativas</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-surface: #0A0D14;
+      --card-bg: #14171F;
+      --border-subtle: #232B3E;
+      --accent-blue: #0071E3;
+      --accent-blue-glow: rgba(0, 113, 227, 0.22);
+      --accent-glow: #2997FF;
+      --text-primary: #F5F5F7;
+      --text-secondary: #86868B;
+    }
+
+    body {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .bg-security-grid {
+      background-color: var(--bg-surface);
+      background-image: 
+        radial-gradient(circle at 50% 30%, rgba(0, 113, 227, 0.12) 0%, transparent 60%),
+        radial-gradient(circle at 80% 80%, rgba(41, 151, 255, 0.05) 0%, transparent 50%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(20, 23, 31, 0.9) 0%, rgba(14, 17, 24, 0.98) 100%);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 
+        0 24px 60px -10px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .pulse-halo {
+      position: relative;
+    }
+    .pulse-halo::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, var(--accent-blue-glow) 0%, transparent 70%);
+      animation: pulseAnimation 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      z-index: -1;
+    }
+    @keyframes pulseAnimation {
+      0%, 100% { opacity: 0.4; transform: scale(1); }
+      50% { opacity: 0.9; transform: scale(1.08); }
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="bg-security-grid min-h-screen flex items-center justify-center p-4 selection:bg-[#0071E3] selection:text-white">
+
+  <div class="glass-card max-w-md w-full rounded-3xl p-8 sm:p-10 text-center relative z-10 transition-all duration-300 hover:border-[#2997FF]/40">
+    
+    <div class="pulse-halo w-20 h-20 bg-[#1C2230] border-2 border-[#2997FF]/50 rounded-full flex items-center justify-center mx-auto mb-6 shadow-[0_0_30px_rgba(41,151,255,0.25)]">
+      <i class="fa-solid fa-shield-halved text-[#2997FF] text-3xl"></i>
+    </div>
+
+    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-[#0071E3]/15 text-[#2997FF] border border-[#0071E3]/35 mb-3 font-mono-code">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#2997FF] animate-ping"></span>
+      IAM Zero-Trust — ACCESOS_PERMISOS (<?= appId ?>)
+    </div>
+    
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">
+      ACCESO DENEGADO <span class="text-[#2997FF]">(403)</span>
+    </h1>
+
+    <p class="text-sm text-[#86868B] leading-relaxed mb-4 font-normal">
+      Su cuenta corporativa no posee privilegios activos en la Whitelist central para consultar el módulo de <b>Gestión de Guardias Operativas de Ticketing</b>.
+    </p>
+
+    <!-- Caja de diagnóstico de motivo -->
+    <div class="mb-5 bg-[#0B0E16]/80 border border-[#232B3E] rounded-xl p-3 text-left text-xs font-mono-code text-gray-400">
+      <span class="text-gray-500 uppercase block text-[10px] font-bold mb-1 tracking-wider">Estatus del Sistema:</span>
+      <span class="text-[#FF9F0A]"><?= motivo ?></span>
+    </div>
+
+    <div class="mb-6">
+      <label class="block text-[11px] uppercase tracking-widest text-[#86868B] font-bold mb-2">
+        Identidad del Solicitante
+      </label>
+      <div class="relative group">
+        <div class="bg-[#0B0E16] border border-[#232B3E] hover:border-[#2997FF]/60 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs font-mono-code text-[#2997FF] transition-colors cursor-pointer shadow-inner"
+             onclick="copiarCorreo()" 
+             title="Haga clic para copiar este identificador">
+          <span id="userEmailBadge" class="truncate pr-2 select-all font-semibold">
+            <?= userEmail ?>
+          </span>
+          <button type="button" class="text-gray-500 group-hover:text-white transition-colors flex-shrink-0" id="btnCopy">
+            <i class="fa-regular fa-clone"></i>
+          </button>
+        </div>
+      </div>
+      <span id="copyFeedback" class="text-[11px] text-[#34C759] mt-1.5 hidden block font-medium">
+        <i class="fa-solid fa-check mr-1"></i> Correo copiado al portapapeles
+      </span>
+    </div>
+
+    <div class="border-t border-[#232B3E] pt-6 text-xs text-[#86868B] space-y-3">
+      <p class="leading-relaxed">
+        Comuníquese con el administrador del sistema para solicitar su inclusión en la pestaña <code>ACCESOS_PERMISOS</code>.
+      </p>
+
+      <div class="flex items-center justify-center gap-4 text-[10px] text-gray-500 uppercase tracking-widest font-mono-code pt-2">
+        <span class="flex items-center gap-1"><i class="fa-solid fa-lock text-[9px] text-[#34C759]"></i> SOC 2 TYPE II</span>
+        <span>•</span>
+        <span class="flex items-center gap-1"><i class="fa-solid fa-certificate text-[9px] text-[#2997FF]"></i> ISO 27001</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function copiarCorreo() {
+      const emailText = document.getElementById('userEmailBadge').innerText.trim();
+      if (!navigator.clipboard) {
+        const tempInput = document.createElement("input");
+        tempInput.value = emailText;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand("copy");
+        document.body.removeChild(tempInput);
+      } else {
+        navigator.clipboard.writeText(emailText);
+      }
+
+      const feedback = document.getElementById('copyFeedback');
+      const btnCopy = document.getElementById('btnCopy');
+      
+      feedback.classList.remove('hidden');
+      btnCopy.innerHTML = '<i class="fa-solid fa-check text-[#34C759]"></i>';
+      
+      setTimeout(() => {
+        feedback.classList.add('hidden');
+        btnCopy.innerHTML = '<i class="fa-regular fa-clone"></i>';
+      }, 2500);
+    }
+  </script>
+
+</body>
+</html>
