@@ -134,7 +134,7 @@ Se crea de forma autónoma en el primer arranque si no existe.
 
 | Columna | Campo | Tipo | Obligatorio | Ejemplo |
 |:-------:|:------|:-----|:-----------:|:--------|
-| **A** | `EMAIL` | Correo válido (regex) | ✅ | `ing.informaticabj@gmail.com` |
+| **A** | `EMAIL` | Correo válido (regex) | ✅ | `nombre.apellido@correo.com` |
 | **B** | `NOMBRE_ALIAS` | Texto | ✅ | `Brayan Gomez` |
 | **C** | `FECHA_REGISTRO` | Fecha `dd/mm/yyyy` | Auto | `02/11/2026` |
 | **D** | `ESTADO` | Enum `ACTIVO` / `INACTIVO` | ✅ | `ACTIVO` |
