@@ -1,5 +1,5 @@
 # 🏢Gestor de Guardias Híbridas (Ticketing)
-
+![Gestor de Guardias Híbridas](lord_valdomero.jpg)
 ![Estado](https://img.shields.io/badge/estado-producción-success)
 ![Plataforma](https://img.shields.io/badge/plataforma-Google%20Apps%20Script-4285F4)
 ![UI](https://img.shields.io/badge/UI-Apple%20Cupertino%20HIG-lightgrey)
